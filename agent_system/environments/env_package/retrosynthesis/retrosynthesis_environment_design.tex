@@ -1,0 +1,145 @@
+\section{Retrosynthesis Environment Design}
+
+This section describes the design choices and architectural decisions for our Gymnasium-compatible retrosynthesis planning environment, which serves as a reinforcement learning testbed for chemical synthesis route discovery.
+
+\subsection{Core Architecture}
+
+\subsubsection{Gymnasium Compatibility}
+The environment implements the standard OpenAI Gymnasium interface (\texttt{gym.Env}), ensuring compatibility with existing reinforcement learning libraries and frameworks. This design choice enables seamless integration with popular RL algorithms while maintaining the familiar \texttt{reset()}, \texttt{step()}, \texttt{render()}, and \texttt{close()} API.
+
+\subsubsection{Tree-Based State Representation}
+We employ a hierarchical tree structure to represent the retrosynthesis search space, consisting of two primary node types:
+\begin{itemize}
+    \item \textbf{Molecule Nodes}: Represent chemical compounds as SMILES strings, tracking synthesis status, purchasability, and parent-child relationships
+    \item \textbf{Reaction Nodes}: Represent single-step retrosynthesis transformations with associated confidence scores and model attributions
+\end{itemize}
+
+This tree-based approach provides several advantages: (1) natural representation of the AND/OR search structure inherent in retrosynthesis, (2) efficient cycle detection and prevention, (3) direct access to complete synthesis routes upon solution discovery, and (4) hierarchical state abstraction suitable for reinforcement learning.
+
+\subsection{Multi-Model Integration Architecture}
+
+\subsubsection{Distributed Model Servers}
+Rather than embedding models directly, we design a distributed architecture where each retrosynthesis model runs as an independent FastAPI server. The environment integrates with seven distinct single-step retrosynthesis models:
+\begin{itemize}
+    \item Chemformer (transformer-based)
+    \item Graph2Edits (graph neural network)
+    \item LocalRetro (template-based)
+    \item EditRetro (edit-based)
+    \item MEGAN (molecular graph generation)
+    \item RetroKNN (nearest-neighbor)
+    \item Root-Aligned (structure-preserving)
+\end{itemize}
+
+This distributed design enables: (1) independent model scaling and resource allocation, (2) fault tolerance through graceful degradation, (3) easy addition of new models without environment modification, and (4) concurrent model inference for improved throughput.
+
+\subsubsection{Asynchronous Communication}
+We implement asynchronous HTTP communication using \texttt{aiohttp} for non-blocking model server requests. This design choice significantly improves environment throughput when multiple expansions are performed concurrently, particularly beneficial for parallel RL training scenarios.
+
+\subsection{LLM-Optimized Interface Design}
+
+\subsubsection{Text-Based Action Representation}
+Recognizing the growing importance of large language models in scientific domains, we implement a text-based action interface alongside traditional discrete actions. Actions follow a structured format:
+\begin{verbatim}
+<think>reasoning process</think>
+<action>EXPAND <molecule_smiles> USING <model_name> 
+(predictions=<k>)</action>
+\end{verbatim}
+
+This design enables: (1) natural language interaction with LLM agents, (2) explicit reasoning capture for interpretability, (3) flexible parameter specification, and (4) seamless integration with existing LLM frameworks.
+
+\subsubsection{Action Projection and Validation}
+We implement a dedicated action projection module that converts unstructured text outputs from LLMs into validated environment actions. The projection handles: (1) parsing of structured action tags, (2) SMILES validation using RDKit, (3) model availability checking, and (4) graceful handling of malformed inputs with appropriate feedback.
+
+\subsection{Production-Ready Execution Framework}
+
+\subsubsection{Sophisticated Ray-Based Parallelization}
+For large-scale RL training, we implement a production-ready Ray-based distributed execution system with dedicated worker actors. Each \texttt{RetrosynthesisWorker} maintains an independent environment instance with carefully tuned resource allocation (0.25 CPU, 1GB memory per worker) to optimize throughput while preventing memory overflow. The framework includes: (1) robust timeout handling with 30-second limits per action, (2) graceful degradation when workers become unresponsive, (3) automatic result ordering preservation across parallel execution, and (4) comprehensive error recovery with informative fallback responses.
+
+\subsubsection{Multi-Agent Coordination Infrastructure}
+The environment supports coordinated multi-agent scenarios through shared database statistics and expansion coordination mechanisms. Workers can query recent expansion attempts across the distributed system, enabling intelligent action selection and avoiding redundant computations. This coordination layer includes: (1) global expansion attempt tracking with temporal windows, (2) model availability monitoring across workers, (3) centralized performance metrics collection, and (4) dynamic load balancing based on current system state.
+
+\subsubsection{Redis-Based Caching and State Management}
+To avoid redundant computation of expensive model predictions, we implement a Redis-based expansion result cache with intelligent state management. The cache stores: (1) model predictions keyed by (SMILES, model\_name, num\_predictions), (2) purchasability checks with batch optimization, (3) trajectory data for experience replay, and (4) worker coordination metadata. This design significantly reduces computational overhead, enables consistent results across training runs, and supports sophisticated debugging and analysis workflows.
+
+\subsection{Flexible Observation Space Design}
+
+\subsubsection{Multi-Modal Observations}
+The environment supports multiple observation formats to accommodate different agent architectures:
+\begin{itemize}
+    \item \textbf{Simple}: Compact feature vectors for traditional RL algorithms
+    \item \textbf{Full}: Rich dictionaries with complete tree access for advanced analysis
+    \item \textbf{Text}: Natural language descriptions for LLM agents
+\end{itemize}
+
+\subsubsection{History-Aware Prompt Engineering}
+For LLM agents, we implement sophisticated prompt engineering with dynamic history incorporation. The \texttt{RetrosynthesisEnvironmentManager} maintains detailed action-observation-reward-result histories and constructs contextual prompts that include: (1) formatted previous observations with proper indentation, (2) executed actions with their outcomes, (3) reward signals and detailed result explanations, and (4) top-k predictions from successful expansions. This history-aware prompting significantly improves LLM agent performance by providing rich context for decision making.
+
+\subsubsection{Multi-Paradigm Observation Support}
+To support diverse RL algorithms and agent architectures, we provide multiple observation formats:
+\begin{itemize}
+    \item \textbf{Anchor Observations}: Simplified SMILES concatenations for traditional RL algorithms that require fixed-size inputs
+    \item \textbf{Textual Descriptions}: Rich natural language summaries optimized for LLM processing with configurable templates
+    \item \textbf{Tree Access}: Direct access to complete \texttt{RetrosynthesisTree} objects for sophisticated analysis and planning
+    \item \textbf{Feature Vectors}: Processed numerical features for algorithms requiring vector inputs
+\end{itemize}
+
+\subsubsection{Direct Tree Access}
+Unlike traditional RL environments that provide only processed features, our design grants agents direct access to the complete \texttt{RetrosynthesisTree} object. This enables: (1) sophisticated tree analysis and planning, (2) custom heuristic development, (3) interpretable decision making, and (4) advanced search strategies beyond simple action selection.
+
+\subsection{Reward System Architecture}
+
+\subsubsection{Multiple Reward Paradigms}
+We implement multiple distinct reward systems to support different learning objectives:
+\begin{itemize}
+    \item \textbf{Sparse Reward}: Binary success signal only upon solution discovery or search termination
+    \item \textbf{SCScore Reward}: Dense feedback based on synthetic complexity scores from trained neural networks
+    \item \textbf{Shaped Reward}: Configurable combination of progress, efficiency, diversity, and confidence metrics
+    \item \textbf{Optimal Tool Call (OTC) Reward}: Dynamic reward scaling based on solution efficiency relative to discovered optimal paths
+\end{itemize}
+
+\subsubsection{Adaptive Reward Scaling}
+The OTC reward system implements a sophisticated adaptive mechanism that tracks the minimum number of steps required to solve each target molecule across all training episodes. When an agent discovers a solution, the reward is scaled using a cosine function that provides maximum reward for optimal-length solutions and gradually decreases for longer paths. This approach encourages not just finding solutions, but finding them efficiently, leading to more practical synthesis routes.
+
+\subsection{Search Optimization Features}
+
+\subsubsection{Intelligent Tree Management}
+The environment incorporates several optimization strategies:
+\begin{itemize}
+    \item \textbf{Cycle Detection}: Prevents infinite loops by tracking molecule appearances in synthesis paths
+    \item \textbf{Dynamic Pruning}: Removes failed branches to maintain computational efficiency
+    \item \textbf{Solution Extraction}: Automatically identifies and extracts valid synthesis routes upon discovery
+    \item \textbf{Status Tracking}: Maintains node states (unexplored, expanding, expanded, solved, failed) for efficient search guidance
+\end{itemize}
+
+\subsubsection{Configurable Search Parameters}
+The environment provides extensive configuration options: maximum tree depth, maximum number of unique molecules, prediction limits per expansion, timeout settings, and batch sizes for purchasability checking. This flexibility enables adaptation to different computational budgets and research objectives.
+
+\subsection{Comprehensive Visualization and Analysis Framework}
+
+\subsubsection{Production-Quality Visualization Pipeline}
+The environment implements a sophisticated visualization system designed for both real-time monitoring and post-hoc analysis. Each worker maintains a render buffer that captures the evolution of synthesis trees throughout the search process. The visualization pipeline includes: (1) automatic molecular structure rendering with customizable resolution and DPI settings, (2) dynamic tree layout algorithms that maintain root node positioning for consistent animations, (3) intelligent image resizing and alignment to handle varying tree sizes, and (4) automated GIF generation with configurable frame rates for temporal analysis.
+
+\subsubsection{Multi-Format Output Support}
+The rendering system supports multiple output formats to accommodate different analysis needs: (1) static PNG images for individual tree states, (2) animated GIFs showing complete search trajectories, (3) publication-ready figures with high DPI and customizable dimensions, and (4) programmatic access to PIL Image objects for custom analysis workflows. The system handles various image formats including matplotlib figures, PIL Images, and numpy arrays, ensuring compatibility with different visualization libraries.
+
+\subsubsection{Distributed Visualization Coordination}
+In multi-worker scenarios, the visualization system maintains separate render buffers per target molecule and worker, preventing interference while enabling comprehensive analysis. Workers automatically generate GIFs upon episode completion, with intelligent file naming that includes worker IDs and target molecule information. This design enables researchers to analyze individual agent strategies across parallel environments and identify patterns in successful vs. unsuccessful search trajectories.
+
+\subsubsection{Comprehensive Performance Metrics}
+The environment automatically tracks detailed performance metrics across multiple dimensions: (1) tree statistics including depth, branching factor, and solution count, (2) computational efficiency metrics such as API call times and cache hit rates, (3) chemical validity measures including SMILES validation and purchasability rates, and (4) coordination metrics tracking worker utilization and timeout rates. These metrics enable thorough evaluation of both environment performance and agent learning progress, supporting both research analysis and production monitoring.
+
+\subsection{Multi-Environment Integration Architecture}
+
+\subsubsection{Unified Framework Compatibility}
+The retrosynthesis environment is designed as part of a broader multi-environment RL framework, sharing common interfaces and patterns with other complex environments (AlfWorld, WebShop, AppWorld, Sokoban, Gym-Cards). This unified approach enables: (1) consistent agent training pipelines across diverse domains, (2) shared infrastructure for distributed execution and evaluation, (3) standardized prompt engineering patterns for LLM agents, and (4) common metrics collection and analysis workflows.
+
+\subsubsection{Configurable Integration Patterns}
+The \texttt{make\_envs} function demonstrates sophisticated configuration management that allows researchers to easily adapt the environment for different experimental settings. The system supports: (1) hierarchical configuration with environment-specific parameters, (2) automatic fallback to sensible defaults for undefined parameters, (3) flexible train/validation split management, and (4) seamless integration with various RL training frameworks. This design enables rapid experimentation while maintaining reproducibility and consistency across different research groups.
+
+\subsection{Design Trade-offs and Considerations}
+
+Our design prioritizes flexibility, interpretability, and production-readiness over raw computational efficiency, recognizing that retrosynthesis planning is inherently a complex search problem where solution quality and system reliability often outweigh execution speed. The distributed architecture introduces network latency but enables sophisticated model ensembles, fault tolerance, and horizontal scalability. The rich observation space and comprehensive visualization pipeline increase memory usage but provide agents and researchers with complete problem context for informed decision making and thorough analysis.
+
+The extensive prompt engineering and history management systems add complexity but enable effective LLM agent deployment, while the multi-format observation support ensures compatibility with diverse RL algorithms. The comprehensive caching and coordination infrastructure requires additional system resources but significantly improves training efficiency and enables large-scale distributed experiments.
+
+This architectural foundation supports both traditional reinforcement learning approaches and emerging LLM-based agents, positioning the environment as a versatile, production-ready platform for retrosynthesis planning research that can scale from individual experiments to large-scale distributed training scenarios.
