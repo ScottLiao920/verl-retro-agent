@@ -4,18 +4,16 @@ This directory hosts REST API wrappers around single-step retrosynthesis (SSR) m
 
 ## Available Models
 
-| Proxy Name | Model | Default Port | Notes |
-|:----------:|-------|:------------:|-------|
-| A | ChemFormer | 8002 | Transformer seq2seq |
-| B | Graph2Edits | 8003 | Graph-based edit prediction |
-| C | LocalRetro | 8004 | Local atom-mapping templates |
-| D | EditRetro | 8005 | Runs in a **separate** conda env (see below) |
-| E | MEGAN | 8006 | Molecular graph edit network |
-| F | RetroKNN | 8007 | k-NN retrieval over reaction DB |
-| G | RootAligned | 8008 | Root-aligned SMILES translation |
-| -- | Inventory | 8011 | Purchasability lookup (not a retro model) |
-
-The agent refers to models by their **proxy name** (A--G) so that the policy is not biased by model identity.
+| Model | Default Port | Notes |
+|-------|:------------:|-------|
+| `chemformer` | 8002 | Transformer seq2seq |
+| `graph2edits` | 8003 | Graph-based edit prediction |
+| `localretro` | 8004 | Local atom-mapping templates |
+| `editretro` | 8005 | Runs in a **separate** conda env (see below) |
+| `megan` | 8006 | Molecular graph edit network |
+| `retroknn` | 8007 | k-NN retrieval over reaction DB |
+| `root_aligned` | 8008 | Root-aligned SMILES translation |
+| `inventory` | 8011 | Purchasability lookup (not a retro model) |
 
 ## Prerequisites
 
@@ -87,9 +85,13 @@ curl -X POST http://localhost:8004/predict \
 Model server URLs can be overridden at training time via environment variables:
 
 ```bash
-export MODEL_SERVER_A=http://host:8002   # ChemFormer
-export MODEL_SERVER_B=http://host:8003   # Graph2Edits
-# ... and so on for C through G
+export MODEL_SERVER_CHEMFORMER=http://host:8002
+export MODEL_SERVER_GRAPH2EDITS=http://host:8003
+export MODEL_SERVER_LOCALRETRO=http://host:8004
+export MODEL_SERVER_EDITRETRO=http://host:8005
+export MODEL_SERVER_MEGAN=http://host:8006
+export MODEL_SERVER_RETROKNN=http://host:8007
+export MODEL_SERVER_ROOT_ALIGNED=http://host:8008
 ```
 
 The retrosynthesis environment reads these in `EnvironmentConfig.__post_init__`.

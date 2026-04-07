@@ -1,42 +1,35 @@
 set -x
 ENGINE=${1:-vllm} # vllm for real training or hf for debugging
 export VLLM_ATTENTION_BACKEND=FLASH_ATTN # XFORMERS
-export CUDA_VISIBLE_DEVICES=4,5,6,7
+export CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:-0,1,2,3}
 export HYDRA_FULL_ERROR=1
 export OC_CAUSE=1
-train_data_size=8
-val_data_size=32
-group_size=16 # number of examples in each group must be smaller than train_data_size and val_data_size, will extend batch size to train_data_size * group_size (one group per datum)
+train_data_size=${TRAIN_DATA_SIZE:-8}
+val_data_size=${VAL_DATA_SIZE:-32}
+group_size=${GROUP_SIZE:-16} # number of examples in each group, will extend batch size to train_data_size * group_size
+model_path=${MODEL_PATH:-Qwen/Qwen2.5-1.5B-Instruct}
+train_data=${TRAIN_DATA:-./data/train.parquet}
+val_data=${VAL_DATA:-./data/val.parquet}
 
 clip_ratio_low=0.2
 clip_ratio_high=0.28
-enable_filter_groups=False # set to false since training on hard data, no need to filter for now 
+enable_filter_groups=False
 max_num_gen_batches=5
 online=True  # True for online training, False for offline training
 mixed=False # True for mixed training
 thinking=False # True for thinking, False for no thinking
 otc=True # True for otc, False for no otc
-sft_epochs=7
-# exp_name=Easy2Hard-Qwen2.5-3B-Lora-Online-Gigpo
-exp_name=phase1-Easy2Hard-NoSortBySCScore-MaxTreeDepth20-Qwen2.5-1.5B-Instruct-SFT_500steps-GroupSize16-LR3e-6-EditSSRs
-mode="mean_norm" # "mean_norm" or "mean_std_norm". mean_norm is better for complex tasks, mean_std_norm is better for simple tasks.
+exp_name=${EXP_NAME:-retro-gigpo-$(date +%Y%m%d)}
+mode="mean_norm" # "mean_norm" or "mean_std_norm"
 grouping_strategy="scaffold" # "scaffold", "graph", or "auto"
 grouping_threshold="0.95"
 max_steps=50
-# python3 -m examples.data_preprocess.prepare \
-#     --mode 'text' \
-#     --train_data_size ${train_data_size} \
-#     --val_data_size ${val_data_size} \
-#     --data_source ./RetroData/ \
-#     --local_dir ./RetroDataRLHF/
-
-# sleep $((3600 * 2)) # sleep for 2 hours
 
 python3 -m verl.trainer.main_ppo \
     ray_init.num_cpus=48 \
     algorithm.adv_estimator=gigpo \
-    data.train_files=./RetroData/RLHF-Top1Percent-Easy2Hard/train.parquet \
-    data.val_files=./RetroData/RLHF-Top1Percent-Easy2Hard/val.parquet \
+    data.train_files=${train_data} \
+    data.val_files=${val_data} \
     data.train_batch_size=${train_data_size} \
     data.val_batch_size=${val_data_size} \
     data.max_prompt_length=8192 \
@@ -46,7 +39,7 @@ python3 -m verl.trainer.main_ppo \
     data.return_raw_chat=True \
     data.shuffle=False \
     reward_model.enable=False \
-    actor_rollout_ref.model.path=Qwen/Qwen2.5-1.5B-Instruct \
+    actor_rollout_ref.model.path=${model_path} \
     actor_rollout_ref.model.use_remove_padding=True \
     actor_rollout_ref.model.enable_gradient_checkpointing=True \
     actor_rollout_ref.model.lora_rank=64 \

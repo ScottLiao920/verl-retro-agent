@@ -1,36 +1,29 @@
 set -x
 ENGINE=${1:-vllm} # vllm for real training or hf for debugging
-export VLLM_ATTENTION_BACKEND=FLASH_ATTN # XFORMERS
-export CUDA_VISIBLE_DEVICES=0
-# export RAY_ENABLE_RECORD_ACTOR_TASK_LOGGING=1
-# export RAY_record_task_actor_creation_sites=true
+export VLLM_ATTENTION_BACKEND=FLASH_ATTN
+export CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:-0}
 export HYDRA_FULL_ERROR=1
 export OC_CAUSE=1
 train_data_size=1
 val_data_size=1
-group_size=1 # number of examples in each group must be smaller than train_data_size and val_data_size, will extend batch size to train_data_size * group_size (one group per datum)
+group_size=1
+model_path=${MODEL_PATH:?MODEL_PATH must be set to the checkpoint to evaluate}
+train_data=${TRAIN_DATA:-./data/train.parquet}
+val_data=${VAL_DATA:-./data/val.parquet}
 
 clip_ratio_low=0.2
 clip_ratio_high=0.28
 enable_filter_groups=True
 max_num_gen_batches=10
 max_val_steps=50
-k=10
-exp_name=val-Full-Qwen2.5-1.5B-Instruct-Top${k}-expand50
-
-# python3 -m examples.data_preprocess.prepare \
-#     --mode 'text' \
-#     --train_data_size ${train_data_size} \
-#     --val_data_size ${val_data_size} \
-#     --data_source ./RetroData/ \
-#     --local_dir ./RetroDataRLHF/
-# sleep 3600
+k=${TOP_K:-10}
+exp_name=${EXP_NAME:-retro-eval-top${k}}
 
 python3 -m verl.trainer.main_ppo \
     ray_init.num_cpus=24 \
     algorithm.adv_estimator=grpo \
-    data.train_files=./RetroData/RLHF-Easy-100/train.parquet \
-    data.val_files=./RetroData/RLHF-KnownHard-1000/test-part1.parquet \
+    data.train_files=${train_data} \
+    data.val_files=${val_data} \
     data.train_batch_size=${train_data_size} \
     data.val_batch_size=${val_data_size} \
     data.max_prompt_length=8192 \
@@ -39,7 +32,7 @@ python3 -m verl.trainer.main_ppo \
     data.truncation='left' \
     data.return_raw_chat=True \
     reward_model.enable=False \
-    actor_rollout_ref.model.path='/data/verl-agent/rlhf-ckpts/phase2-OnTopof-SFT500+RL120-NoSortBySCScore-Qwen2.5-1.5B-Instruct-LR3e-6/global_step_180/model' \
+    actor_rollout_ref.model.path=${model_path} \
     actor_rollout_ref.actor.optim.lr_warmup_steps_ratio=0.1 \
     actor_rollout_ref.actor.optim.min_lr_ratio=1e-6 \
     actor_rollout_ref.actor.optim.warmup_style=cosine \
@@ -117,20 +110,5 @@ python3 -m verl.trainer.main_ppo \
     +env.max_train_steps=100 \
     +env.max_val_steps=${max_val_steps} \
     +trainer.val_only=True \
-    +env.retrosynthesis.sort_by_scscore=False
+    +env.retrosynthesis.sort_by_scscore=False \
     $@
-    # +actor_rollout_ref.rollout.stepwise_reward=True \
-    # $@
-
-    
-    # vllm
-    # actor_rollout_ref.rollout.gpu_memory_utilization=0.6 \
-    # actor_rollout_ref.rollout.enable_chunked_prefill=False \
-    # actor_rollout_ref.rollout.enforce_eager=False \
-    # actor_rollout_ref.rollout.free_cache_engine=False \
-    # lora 
-    # actor_rollout_ref.model.lora_rank=256 \
-    # actor_rollout_ref.model.lora_alpha=512 \
-    # actor_rollout_ref.model.target_modules="all-linear" \
-    # use sfted model
-    # sfted path: ./checkpoints/retro-sft-Qwen3-0.6B-lora/global_step_450-sft-merged

@@ -143,13 +143,13 @@ class EnvironmentConfig:
         """Parse legacy parameters into nested structure and set defaults"""
         import os
         default_model_servers = {
-            "A": os.environ.get("MODEL_SERVER_A", "http://localhost:8002"),
-            "B": os.environ.get("MODEL_SERVER_B", "http://localhost:8003"),
-            "C": os.environ.get("MODEL_SERVER_C", "http://localhost:8004"),
-            "D": os.environ.get("MODEL_SERVER_D", "http://localhost:8005"),
-            "E": os.environ.get("MODEL_SERVER_E", "http://localhost:8006"),
-            "F": os.environ.get("MODEL_SERVER_F", "http://localhost:8007"),
-            "G": os.environ.get("MODEL_SERVER_G", "http://localhost:8008"),
+            "chemformer": os.environ.get("MODEL_SERVER_CHEMFORMER", "http://localhost:8002"),
+            "graph2edits": os.environ.get("MODEL_SERVER_GRAPH2EDITS", "http://localhost:8003"),
+            "localretro": os.environ.get("MODEL_SERVER_LOCALRETRO", "http://localhost:8004"),
+            "editretro": os.environ.get("MODEL_SERVER_EDITRETRO", "http://localhost:8005"),
+            "megan": os.environ.get("MODEL_SERVER_MEGAN", "http://localhost:8006"),
+            "retroknn": os.environ.get("MODEL_SERVER_RETROKNN", "http://localhost:8007"),
+            "root_aligned": os.environ.get("MODEL_SERVER_ROOT_ALIGNED", "http://localhost:8008"),
         }
 
         # Parse legacy parameters into nested structure
@@ -252,14 +252,6 @@ class RetrosynthesisEnv(gym.Env):
         self.current_observation: Optional[RetrosynthesisObservation] = None
         self.step_count = 0
         self.done = False
-        # self.scscorer = SCScorer()
-        # self.scscorer.restore(
-        #     "./agent_system/environments/env_package/retrosynthesis/retrosynthesis/model.ckpt-10654.as_numpy-2.pickle",
-        #     FP_len=2048,
-        # )
-        # self.mol2scscore = {}
-        # self.minSCScore = np.inf
-        # self.minSCScorePrior = np.inf
         # Action tracking
         self.last_action: Optional[RetrosynthesisAction] = None
         self.last_action_result: Optional[Dict[str, Any]] = None

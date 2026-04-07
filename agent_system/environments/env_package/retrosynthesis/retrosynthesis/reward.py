@@ -8,9 +8,13 @@ from typing import Dict, Any, List, Optional, Tuple, Callable
 import numpy as np
 from dataclasses import dataclass
 from enum import Enum
+import os as _os
+
 from .tree import RetrosynthesisTree, MoleculeNode, ReactionNode, NodeStatus
 from .action_space import RetrosynthesisAction, ActionType
 from .scscorer import SCScorer
+
+_PACKAGE_DIR = _os.path.dirname(_os.path.abspath(__file__))
 
 
 
@@ -90,7 +94,7 @@ class SCScoreReward:
         self.step_penalty = step_penalty
         self.scscorer = SCScorer()
         self.scscorer.restore(
-            "./agent_system/environments/env_package/retrosynthesis/retrosynthesis/model.ckpt-10654.as_numpy-2.pickle",
+            _os.path.join(_PACKAGE_DIR, "model.ckpt-10654.as_numpy-2.pickle"),
             FP_len=2048,
         )
         self.mol2scscore = {}

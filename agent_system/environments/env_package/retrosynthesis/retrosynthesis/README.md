@@ -14,7 +14,7 @@ TERMINATE search
 | Component | Description | Constraints |
 |-----------|-------------|-------------|
 | `SMILES` | Molecule in the tree frontier to expand | Must be a valid, expandable SMILES in the current tree |
-| `model` | SSR model proxy name | One of `A`--`G` (or real names like `editretro`) |
+| `model` | SSR model name | One of `chemformer`, `graph2edits`, `localretro`, `editretro`, `megan`, `retroknn`, `root_aligned` |
 | `predictions` | Number of candidate reactions to request | 1--10 (capped internally) |
 
 Invalid actions (bad SMILES, unknown model, malformed syntax) are caught by the parser and penalised.
