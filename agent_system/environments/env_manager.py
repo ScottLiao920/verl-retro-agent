@@ -1113,8 +1113,6 @@ def make_envs(config):
         # Safely get attributes with defaults or skip if not present
         if hasattr(retro_config, "model_servers"):
             env_kwargs["model_servers"] = retro_config.model_servers
-        if hasattr(retro_config, "active_models"):
-            env_kwargs["active_models"] = retro_config.active_models
         if hasattr(retro_config, "request_timeout"):
             env_kwargs["request_timeout"] = retro_config.request_timeout
         if hasattr(retro_config, "max_retries"):

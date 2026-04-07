@@ -131,22 +131,5 @@ python3 -m verl.trainer.main_ppo \
     +env.max_val_steps=${max_steps} \
     +actor_rollout_ref.rollout.stepwise_reward=False \
     +env.retrosynthesis.sort_by_scscore=False \
-    +env.retrosynthesis.active_models=[B,C,D] \
     $@
 
-    
-    # vllm
-    # actor_rollout_ref.rollout.gpu_memory_utilization=0.6 \
-    # actor_rollout_ref.rollout.enable_chunked_prefill=False \
-    # actor_rollout_ref.rollout.enforce_eager=False \
-    # actor_rollout_ref.rollout.free_cache_engine=False \
-    # lora 
-    # actor_rollout_ref.model.lora_rank=256 \
-    # actor_rollout_ref.model.lora_alpha=512 \
-    # actor_rollout_ref.model.target_modules="all-linear" \
-    # use sfted model
-    # sfted path: ./checkpoints/retro-sft-Qwen3-0.6B-lora/global_step_450-sft-merged
-    # lr scheduler
-    # actor_rollout_ref.actor.optim.lr_warmup_steps_ratio=0.1 \
-    # actor_rollout_ref.actor.optim.min_lr_ratio=1e-8 \
-    # actor_rollout_ref.actor.optim.warmup_style=cosine \

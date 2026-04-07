@@ -36,13 +36,13 @@ The agent is trained via online RL (GiGPO) where trajectories are grouped by mol
          EditRetro LocalRetro MEGAN RetroKNN ChemFormer ...
 ```
 
-## Method: GiGPO with Scaffold Clustering
+## Method: GRPO with Scaffold Clustering
 
-Standard GRPO normalizes advantages across rollouts sharing the same prompt. In multi-step retrosynthesis, different rollouts from the same target molecule can diverge into structurally different search states. GiGPO addresses this by introducing a **step-level advantage** that groups intermediate observations by chemical similarity before normalization:
+Standard GRPO normalizes advantages across rollouts sharing the same prompt. In multi-step retrosynthesis, different rollouts from the same target molecule can diverge into structurally different search states. SA-GRPO addresses this by introducing a **step-level advantage** that groups intermediate observations by chemical similarity before normalization:
 
 1. **Episode-level advantage** -- standard mean-normalization across all trajectories for the same prompt (target molecule).
 2. **Step-level advantage** -- at each decision step, observations are clustered by Bemis-Murcko scaffold similarity (Jaccard on scaffold sets, agglomerative clustering). Advantages are then mean-normalized *within each cluster*, so the agent compares like with like.
-3. **Combined advantage** = episode advantage + `w` * step advantage.
+3. **Combined advantage** = episode advantage + `$\lambda$` * step advantage.
 
 Three clustering strategies are supported:
 | Strategy | Description |
@@ -95,6 +95,7 @@ verl-retro-agent/
 - Python 3.10+
 - CUDA-capable GPUs (4x recommended for training)
 - [syntheseus](https://github.com/microsoft/syntheseus) environment (`syntheseus-full`) for model servers
+- [Editretro](https://github.com/yuqianghan/editretro.git) environment for editretro server
 
 ### Installation
 
@@ -115,16 +116,6 @@ cd api_servers && python start_model_servers.py
 python editretro_api.py
 ```
 
-### Data Preparation
-
-Convert syntheseus AND-OR search graphs into VERL-compatible training data:
-
-```bash
-python -m examples.data_preprocess.retrosynthesis
-```
-
-This produces parquet files with multi-turn conversation trajectories ready for RL training.
-
 ## Training
 
 ```bash
@@ -141,7 +132,6 @@ Key configuration flags (set inside the script or via CLI overrides):
 | `algorithm.gigpo.grouping_threshold` | `0.95` | Jaccard similarity threshold for merging clusters |
 | `algorithm.gamma` | `0.95` | Discount factor for step-level returns |
 | `env.retrosynthesis.reward_type` | `sparse` | `sparse` (+1 on solve) or `scscore` (complexity-based) |
-| `env.retrosynthesis.active_models` | `[B,C,D]` | Which retrosynthesis models the agent can call |
 | `env.max_steps` | `50` | Maximum steps per episode |
 | `actor_rollout_ref.model.path` | `Qwen/Qwen2.5-1.5B-Instruct` | Base LLM |
 | `env.rollout.n` | `16` | Group size (rollouts per prompt) |

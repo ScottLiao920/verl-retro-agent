@@ -119,7 +119,6 @@ class EnvironmentConfig:
     # Legacy parameters for backward compatibility
     reward_type: str = None
     model_servers: Dict[str, str] = None
-    active_models: List[str] = None
     max_steps: int = None
     max_tree_depth: int = None
     use_text_interface: bool = None
@@ -152,17 +151,6 @@ class EnvironmentConfig:
             "F": os.environ.get("MODEL_SERVER_F", "http://localhost:8007"),
             "G": os.environ.get("MODEL_SERVER_G", "http://localhost:8008"),
         }
-
-        def subset_model_servers(model_servers: Dict[str, str], active_models: Optional[List[str]]) -> Dict[str, str]:
-            if active_models is None:
-                return dict(model_servers)
-            missing_models = [name for name in active_models if name not in model_servers]
-            if missing_models:
-                raise ValueError(f"Unknown active_models entries: {missing_models}")
-            subset = {name: model_servers[name] for name in active_models}
-            if not subset:
-                raise ValueError("active_models produced an empty SSR toolset")
-            return subset
 
         # Parse legacy parameters into nested structure
         if self.reward_type is not None or self.reward_settings is None:
@@ -211,7 +199,7 @@ class EnvironmentConfig:
         if self.model_server_config is None:
             configured_model_servers = self.model_servers or default_model_servers
             self.model_server_config = ModelServerConfig(
-                model_servers=subset_model_servers(configured_model_servers, self.active_models),
+                model_servers=dict(configured_model_servers),
                 inventory_server=self.inventory_server or os.environ.get("INVENTORY_SERVER", "http://localhost:8011"),
                 request_timeout=self.request_timeout or 60.0,
                 max_retries=self.max_retries or 3
@@ -219,10 +207,6 @@ class EnvironmentConfig:
         else:
             if self.model_servers is not None:
                 self.model_server_config.model_servers = dict(self.model_servers)
-            if self.active_models is not None:
-                self.model_server_config.model_servers = subset_model_servers(
-                    self.model_server_config.model_servers, self.active_models
-                )
             if self.inventory_server is not None:
                 self.model_server_config.inventory_server = self.inventory_server
             if self.request_timeout is not None:

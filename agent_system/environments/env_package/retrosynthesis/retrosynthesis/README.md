@@ -77,7 +77,6 @@ env = RetrosynthesisEnv(EnvironmentConfig(
     max_tree_depth=20,              # maximum AND-OR tree depth
     reward_type="sparse",           # "sparse" or "scscore"
     default_num_predictions=5,      # predictions per SSR call if agent doesn't specify
-    active_models=["B", "C", "D"], # subset of SSR models the agent may use
 ))
 
 obs, info = env.reset(target_smiles="CC(=O)Oc1ccccc1C(=O)O")
@@ -98,7 +97,6 @@ Key `EnvironmentConfig` fields:
 | `max_unique_smiles` | 1000 | Cap on distinct molecules in the tree |
 | `reward_type` | `"sparse"` | `"sparse"` or `"scscore"` |
 | `default_num_predictions` | 5 | Default k when agent omits `predictions=` |
-| `active_models` | all (A--G) | Which SSR model proxies the agent can call |
 | `sort_by_scscore` | False | Sort expandable molecules by synthetic complexity |
 | `use_text_interface` | False | Return raw text observations (vs structured dicts) |
 
