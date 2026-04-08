@@ -1,6 +1,6 @@
 # verl-retro-agent
 
-Reinforcement learning for multi-step retrosynthesis planning, built on top of [VERL](https://github.com/volcengine/verl). An LLM agent learns to select which molecules to expand and which single-step retrosynthesis model to call, guided by **GiGPO** (Group-incentivized Generalized Policy Optimization) with scaffold-aware advantage normalization.
+Reinforcement learning for multi-step retrosynthesis planning, built on top of [VERL](https://github.com/volcengine/verl) and [VERL Agent](https://github.com/langfengQ/verl-agent). An LLM agent learns to select which molecules to expand, which single-step retrosynthesis model to call and how many reactions needed, guided by scaffold-aware  GRPO.
 
 ---
 
@@ -12,7 +12,7 @@ Given a target molecule, the agent iteratively builds a retrosynthesis search tr
 3. **How many predictions** to request from that model (1--10).
 4. **When to terminate** the search.
 
-The agent is trained via online RL (GiGPO) where trajectories are grouped by molecular scaffold similarity for more stable advantage estimation.
+The agent is trained via online RL where trajectories are grouped by molecular scaffold similarity for more stable advantage estimation.
 
 ### Architecture
 
@@ -49,7 +49,7 @@ Three clustering strategies are supported:
 |----------|-------------|
 | `scaffold` | Cluster on Bemis-Murcko scaffold fingerprints (default) |
 | `graph` | Cluster on full retrosynthesis search-graph features (molecule status, reaction depth, model used) |
-| `auto` | Use `graph` when JSON graph anchors are available, else fall back to `scaffold` |
+| `molecule` | Cluster based on molecules in the search graph |
 
 Core implementation: [`gigpo/core_gigpo.py`](gigpo/core_gigpo.py)
 
@@ -73,7 +73,7 @@ verl-retro-agent/
 |   |           +-- envs.py                 # Ray-parallel multi-env wrapper
 |   +-- multi_turn_rollout/
 |       +-- rollout_loop.py        # Multi-turn trajectory collection
-|-- api_servers/
+|-- api_servers/****
 |   +-- start_model_servers.py     # Launch all retrosynthesis model REST APIs
 |   +-- editretro_api.py           # EditRetro model server
 |   +-- predict_standalone.py      # ChemFormer, LocalRetro, MEGAN, RetroKNN, RootAligned
